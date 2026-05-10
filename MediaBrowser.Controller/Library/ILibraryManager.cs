@@ -239,6 +239,8 @@ namespace MediaBrowser.Controller.Library
         /// <returns>IEnumerable{System.String}.</returns>
         Task<IEnumerable<Video>> GetIntros(BaseItem item, User user);
 
+        public bool SupportsScanner(IScanner scanner);
+
         /// <summary>
         /// Gets the IDs of local alternate versions for a video.
         /// Local alternate versions are alternate quality versions at different file paths.
@@ -277,6 +279,8 @@ namespace MediaBrowser.Controller.Library
             IEnumerable<IIntroProvider> introProviders,
             IEnumerable<IBaseItemComparer> itemComparers,
             IEnumerable<ILibraryPostScanTask> postScanTasks);
+
+        void AddScanners(IEnumerable<IScanner> scanners);
 
         /// <summary>
         /// Sorts the specified items.
