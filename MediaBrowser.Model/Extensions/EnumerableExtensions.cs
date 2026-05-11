@@ -11,46 +11,47 @@ namespace MediaBrowser.Model.Extensions
     public static class EnumerableExtensions
     {
         /// <summary>
-        /// Orders <see cref="RemoteImageInfo"/> by requested language in descending order, then "en", then no language, over other non-matches.
+        /// Orders <see cref="RemoteImageInfo"/> by preferred languages in descending order.
         /// </summary>
         /// <param name="remoteImageInfos">The remote image infos.</param>
-        /// <param name="requestedLanguage">The requested language for the images.</param>
+        /// <param name="requestedMetadataLanguage">The requested metadata language for fallback if no preferred languages are specified.</param>
+        /// <param name="preferredImageLanguages">Array of preferred image languages (e.g., ["en", "de", "fr", "nolang"]). If null or empty, uses requestedLanguage.</param>
         /// <returns>The ordered remote image infos.</returns>
-        public static IEnumerable<RemoteImageInfo> OrderByLanguageDescending(this IEnumerable<RemoteImageInfo> remoteImageInfos, string requestedLanguage)
+        public static IEnumerable<RemoteImageInfo> OrderByLanguageDescending(
+            this IEnumerable<RemoteImageInfo> remoteImageInfos,
+            string requestedMetadataLanguage,
+            string[]? preferredImageLanguages)
         {
-            if (string.IsNullOrWhiteSpace(requestedLanguage))
+            if (string.IsNullOrWhiteSpace(requestedMetadataLanguage))
             {
                 // Default to English if no requested language is specified.
-                requestedLanguage = "en";
+                requestedMetadataLanguage = "en";
             }
+
+            string[] languages = preferredImageLanguages?.Length > 0
+                ? preferredImageLanguages
+                : [requestedMetadataLanguage, "en"];
 
             return remoteImageInfos.OrderByDescending(i =>
                 {
                     // Image priority ordering:
-                    //  - Images that match the requested language
-                    //  - TODO: Images that match the original language
-                    //  - Images in English
-                    //  - Images with no language
+                    //  - Images that match preferred image languages (in order of preference)
+                    //  - Images with no language if nolang is not in preferred image languages
                     //  - Images that don't match the requested language
 
-                    if (string.Equals(requestedLanguage, i.Language, StringComparison.OrdinalIgnoreCase))
+                    for (int index = 0; index < languages.Length; index++)
                     {
-                        return 4;
+                        if (string.Equals(languages[index], i.Language, StringComparison.OrdinalIgnoreCase) ||
+                            (string.Equals(languages[index], "nolang", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(i.Language)))
+                        {
+                            // Return a high priority value, with earlier languages getting higher values
+                            return 1 + (languages.Length - index);
+                        }
                     }
 
-                    if (string.Equals(i.Language, "en", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return 3;
-                    }
-
-                    if (string.IsNullOrEmpty(i.Language))
-                    {
-                        return 2;
-                    }
-
-                    return 0;
+                    return string.IsNullOrEmpty(i.Language) ? 1 : 0;
                 })
-                .ThenByDescending(i => Math.Round(i.CommunityRating ?? 0, 1) )
+                .ThenByDescending(i => Math.Round(i.CommunityRating ?? 0, 1))
                 .ThenByDescending(i => i.VoteCount ?? 0);
         }
     }
